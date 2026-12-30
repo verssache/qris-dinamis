@@ -14,6 +14,16 @@ export function validateQRIS(qrisString: string): ValidationResult {
 
   const str = qrisString.trim();
 
+  // Upper bound to avoid CPU burn from pathological input. Real QRIS payloads
+  // comfortably fit under 1 KB; 4096 is generous headroom.
+  const MAX_QRIS_LENGTH = 4096;
+  if (str.length > MAX_QRIS_LENGTH) {
+    return {
+      valid: false,
+      errors: [`QRIS string too long (max ${MAX_QRIS_LENGTH} characters)`],
+    };
+  }
+
   // Must start with payload format indicator "000201"
   if (!str.startsWith("000201")) {
     errors.push(

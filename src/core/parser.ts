@@ -54,11 +54,16 @@ const NESTED_TAGS = new Set([
   "62",
 ]);
 
+/** Maximum nesting depth for TLV parsing to prevent stack overflow from malicious input */
+const MAX_TLV_DEPTH = 8;
+
 /**
  * Parse a raw TLV string into an array of TLV elements.
  */
-export function parseTLV(data: string): TLV[] {
+export function parseTLV(data: string, depth = 0): TLV[] {
   const elements: TLV[] = [];
+  if (depth >= MAX_TLV_DEPTH) return elements;
+
   let pos = 0;
 
   while (pos < data.length) {
@@ -67,15 +72,20 @@ export function parseTLV(data: string): TLV[] {
     const tag = data.substring(pos, pos + 2);
     const length = parseInt(data.substring(pos + 2, pos + 4), 10);
 
-    if (isNaN(length) || pos + 4 + length > data.length) break;
+    if (isNaN(length) || length < 0 || pos + 4 + length > data.length) break;
 
     const value = data.substring(pos + 4, pos + 4 + length);
-    const name = TAG_NAMES[tag] ?? `Unknown (${tag})`;
+    // Use hasOwnProperty so prototype keys (__proto__, toString, etc.)
+    // are never resolved to a value from the prototype chain
+    const name =
+      Object.prototype.hasOwnProperty.call(TAG_NAMES, tag) && TAG_NAMES[tag]
+        ? TAG_NAMES[tag]
+        : `Unknown (${tag})`;
 
     const element: TLV = { tag, name, length, value };
 
     if (NESTED_TAGS.has(tag)) {
-      element.children = parseTLV(value);
+      element.children = parseTLV(value, depth + 1);
     }
 
     elements.push(element);

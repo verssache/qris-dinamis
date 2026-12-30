@@ -34,8 +34,16 @@ export function QRISResult({ qrisString }: Props) {
 
   const handleDownload = () => {
     if (!canvasRef.current) return;
+    // Whitelist: only lowercase alnum and dash to prevent filename injection
+    // from merchant names scanned from untrusted QR codes
+    const safeName =
+      parsed.merchantName
+        .toLowerCase()
+        .replace(/\s+/g, "-")
+        .replace(/[^a-z0-9-]/g, "")
+        .slice(0, 64) || "merchant";
     const link = document.createElement("a");
-    link.download = `qris-dynamic-${parsed.merchantName.replace(/\s+/g, "-").toLowerCase()}.png`;
+    link.download = `qris-dynamic-${safeName}.png`;
     link.href = canvasRef.current.toDataURL("image/png");
     link.click();
   };

@@ -93,22 +93,24 @@ export function QRISInput({ value, onChange, onReset, errors }: Props) {
   }, []);
 
   const startCamera = async () => {
+    let stream: MediaStream | null = null;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
+      stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: "environment" },
       });
       streamRef.current = stream;
       setScanning(true);
 
       const video = videoRef.current;
-      if (!video) return;
+      const canvas = canvasRef.current;
+      const ctx = canvas?.getContext("2d");
+      if (!video || !canvas || !ctx) {
+        stopCamera();
+        return;
+      }
+
       video.srcObject = stream;
       await video.play();
-
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
 
       const scan = () => {
         if (!streamRef.current) return;
@@ -128,6 +130,12 @@ export function QRISInput({ value, onChange, onReset, errors }: Props) {
       };
       scan();
     } catch {
+      // Ensure the track is released on any failure after getUserMedia succeeded
+      if (stream) {
+        stream.getTracks().forEach((t) => t.stop());
+      }
+      streamRef.current = null;
+      setScanning(false);
       alert("Camera access denied or unavailable.");
     }
   };
